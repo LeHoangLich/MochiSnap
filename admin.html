@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MochiSnap — Quản trị CMS & Thống kê</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <link rel="stylesheet" href="./css/admin.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="blob blob-1"></span>
+    <span class="blob blob-2"></span>
+    <span class="blob blob-3"></span>
+  </div>
+
+  <div class="app-shell admin-shell">
+    <header class="app-header">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">🍡</div>
+        <div>
+          <h1 class="brand-title">MochiSnap Admin</h1>
+          <p class="brand-subtitle">Quản lý khung sự kiện (CMS) & Thống kê ẩn danh</p>
+        </div>
+      </div>
+
+      <div class="admin-header-actions">
+        <a href="./" class="btn btn-soft btn-sm">← Quay lại Photobooth</a>
+        <button type="button" class="btn btn-ghost btn-sm hidden" id="btnLogout">Đăng xuất</button>
+      </div>
+    </header>
+
+    <!-- Màn hình đăng nhập -->
+    <section class="panel login-card" id="loginView">
+      <h2 class="section-title">🔐 Đăng nhập Quản trị viên</h2>
+      <p class="section-hint" id="loginHint">Nhập mật khẩu quản trị (cấu hình qua biến môi trường <code>ADMIN_PASSWORD</code>).</p>
+      <form id="loginForm" class="form-stack">
+        <div class="field-group">
+          <label class="field-label" for="inputAdminPassword">Mật khẩu</label>
+          <input type="password" id="inputAdminPassword" class="text-input" placeholder="Nhập mật khẩu quản trị..." required autocomplete="current-password" />
+        </div>
+        <p class="form-error hidden" id="loginError"></p>
+        <button type="submit" class="btn btn-primary" id="btnLoginSubmit">Đăng nhập</button>
+      </form>
+    </section>
+
+    <!-- Giao diện Quản trị sau khi đăng nhập -->
+    <main class="hidden" id="adminMain">
+      <div class="admin-tabs" role="tablist">
+        <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-admin-tab="cms">🖼️ Khung Sự Kiện (CMS)</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="analytics">📊 Thống Kê Ẩn Danh</button>
+      </div>
+
+      <!-- TAB 1: CMS Khung Sự Kiện -->
+      <section class="admin-pane is-active" id="admin-tab-cms">
+        <div class="admin-grid">
+          <!-- Form tải lên bộ khung sự kiện mới -->
+          <div class="panel">
+            <h2 class="section-title">✨ Thêm bộ khung sự kiện mới</h2>
+            <p class="section-hint">Tải file PNG nền trong suốt cho 1 hoặc nhiều bố cục. Khung sẽ tự xuất hiện ngoài trang chụp khi bật.</p>
+
+            <form id="createFrameForm" class="form-stack">
+              <div class="field-group">
+                <label class="field-label" for="frameName">Tên bộ khung *</label>
+                <input type="text" id="frameName" class="text-input" maxlength="40" placeholder="Ví dụ: Tết Rực Rỡ 2027" required />
+              </div>
+
+              <div class="two-col">
+                <div class="field-group">
+                  <label class="field-label" for="frameBadge">Icon / Emoji</label>
+                  <input type="text" id="frameBadge" class="text-input" maxlength="6" value="🎉" placeholder="🧧" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="frameTag">Nhãn mùa / Chiến dịch</label>
+                  <input type="text" id="frameTag" class="text-input" maxlength="24" value="Sự kiện" placeholder="Tết, Noel, Mùa hè..." />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">File PNG cho từng bố cục (ít nhất 1 file)</label>
+                <div class="layout-file-grid">
+                  <label class="file-pick-card">
+                    <span>Dải 1×4 (800×2434)</span>
+                    <input type="file" accept="image/png" data-layout="strip-1x4" />
+                  </label>
+                  <label class="file-pick-card">
+                    <span>Lưới 2×2 (1540×1310)</span>
+                    <input type="file" accept="image/png" data-layout="grid-2x2" />
+                  </label>
+                  <label class="file-pick-card">
+                    <span>Dải 1×3 (800×1872)</span>
+                    <input type="file" accept="image/png" data-layout="strip-1x3" />
+                  </label>
+                  <label class="file-pick-card">
+                    <span>Ảnh đơn 1×1 (800×748)</span>
+                    <input type="file" accept="image/png" data-layout="single-1x1" />
+                  </label>
+                </div>
+              </div>
+
+              <label class="switch-label">
+                <input type="checkbox" id="frameEnabled" checked />
+                <span>Bật hiển thị ngay ngoài trang chụp</span>
+              </label>
+
+              <p class="form-error hidden" id="createFrameError"></p>
+              <button type="submit" class="btn btn-primary" id="btnCreateFrame">📤 Lưu bộ khung sự kiện</button>
+            </form>
+          </div>
+
+          <!-- Danh sách tất cả khung -->
+          <div class="panel">
+            <div class="section-head">
+              <h2 class="section-title">Danh sách khung hiện có <span class="count-pill" id="framesTotalPill">0</span></h2>
+              <button type="button" class="btn btn-soft btn-sm" id="btnRefreshFrames">🔄 Tải lại</button>
+            </div>
+            <div class="cms-frames-list" id="cmsFramesList">
+              <!-- Render bằng JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Dashboard Thống kê ẩn danh -->
+      <section class="admin-pane" id="admin-tab-analytics">
+        <div class="section-head" style="margin-bottom:12px;">
+          <h2 class="section-title">Tổng quan hoạt động (Ẩn danh)</h2>
+          <button type="button" class="btn btn-soft btn-sm" id="btnRefreshAnalytics">🔄 Làm mới số liệu</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="panel kpi-card">
+            <span class="kpi-label">📸 Tổng lượt chụp</span>
+            <strong class="kpi-value" id="kpiCaptures">0</strong>
+          </div>
+          <div class="panel kpi-card">
+            <span class="kpi-label">⬇️ Lượt tải ảnh</span>
+            <strong class="kpi-value" id="kpiDownloads">0</strong>
+          </div>
+          <div class="panel kpi-card">
+            <span class="kpi-label">📱 Lượt chia sẻ QR</span>
+            <strong class="kpi-value" id="kpiQrShares">0</strong>
+          </div>
+          <div class="panel kpi-card">
+            <span class="kpi-label">⏳ Ảnh QR đang lưu (24h)</span>
+            <strong class="kpi-value" id="kpiActiveQr">0</strong>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="panel">
+            <h3 class="chart-title">📐 Top Bố cục phổ biến</h3>
+            <div class="bar-list" id="chartLayouts"></div>
+          </div>
+          <div class="panel">
+            <h3 class="chart-title">✨ Top Bộ lọc màu</h3>
+            <div class="bar-list" id="chartFilters"></div>
+          </div>
+          <div class="panel">
+            <h3 class="chart-title">🎨 Top Nền & Họa tiết</h3>
+            <div class="bar-list" id="chartBackgrounds"></div>
+          </div>
+          <div class="panel">
+            <h3 class="chart-title">🖼️ Top Khung PNG</h3>
+            <div class="bar-list" id="chartFrames"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/admin.js"></script>
+</body>
+</html>

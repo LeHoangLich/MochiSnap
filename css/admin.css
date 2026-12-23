@@ -1,0 +1,255 @@
+/* ==========================================================================
+   MochiSnap — Admin CMS & Analytics Dashboard Styles
+   ========================================================================== */
+
+.admin-shell {
+  max-width: 1120px;
+}
+
+.admin-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-header-actions a {
+  text-decoration: none;
+}
+
+.login-card {
+  max-width: 420px;
+  margin: 32px auto;
+  padding: 24px;
+}
+
+.form-error {
+  margin: 0;
+  color: #c92a4d;
+  font-size: 0.84rem;
+  font-weight: 700;
+  background: #ffe5ec;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+
+.admin-tabs {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1.5px solid var(--border-soft);
+  padding: 5px;
+  border-radius: var(--radius-md);
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-soft);
+}
+
+.admin-tabs .tab-btn {
+  padding: 10px 18px;
+  font-size: 0.88rem;
+}
+
+.admin-pane {
+  display: none;
+}
+
+.admin-pane.is-active {
+  display: block;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .admin-grid {
+    grid-template-columns: minmax(320px, 0.92fr) minmax(0, 1.08fr);
+  }
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+}
+
+.layout-file-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+.file-pick-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fff7f9;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.file-pick-card input[type="file"] {
+  font-size: 0.74rem;
+  max-width: 100%;
+}
+
+.cms-frames-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.cms-frame-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-soft);
+  background: #ffffff;
+}
+
+.cms-frame-item.is-disabled {
+  opacity: 0.6;
+  background: #fafafa;
+}
+
+.cms-frame-thumb {
+  width: 52px;
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: repeating-conic-gradient(#f8edf1 0% 25%, #ffffff 0% 50%) 50% / 10px 10px;
+  border: 1px solid rgba(74, 56, 58, 0.12);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cms-frame-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.cms-frame-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.cms-frame-title {
+  font-weight: 800;
+  font-size: 0.94rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cms-frame-layouts {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.layout-chip {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: #c7426b;
+}
+
+.cms-frame-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* KPI & Analytics */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kpi-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--cocoa-muted);
+}
+
+.kpi-value {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  color: var(--cocoa-text);
+  line-height: 1.1;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.chart-title {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+.bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: #fff1f4;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff7aa2, #ffb3c6);
+}
+
+.empty-note {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--cocoa-muted);
+}

@@ -1,0 +1,8 @@
+.git
+.gitignore
+data/
+t_i_li_u_thi_t_k_web_photobooth.md
+README.md
+render.yaml
+Dockerfile
+.dockerignore

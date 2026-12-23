@@ -1,0 +1,20 @@
+{
+  "name": "MochiSnap — Photobooth Pastel",
+  "short_name": "MochiSnap",
+  "description": "Chụp ảnh photobooth trực tuyến ngay trên trình duyệt, đa bố cục, khung PNG, sticker kéo thả và chia sẻ QR.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFF9F5",
+  "theme_color": "#FFF9F5",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "./assets/icon-mochi.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

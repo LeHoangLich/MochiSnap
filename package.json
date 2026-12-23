@@ -1,0 +1,14 @@
+{
+  "name": "mochisnap",
+  "version": "1.0.0",
+  "description": "MochiSnap — Web Photobooth Pastel (Đa bố cục, Khung PNG, Sticker kéo thả, Chia sẻ QR 24h & CMS)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "generate:frames": "node scripts/generate-frames.mjs"
+  }
+}

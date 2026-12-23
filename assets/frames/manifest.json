@@ -1,0 +1,77 @@
+{
+  "version": 2,
+  "frames": [
+    {
+      "id": "mochi-strawberry",
+      "name": "Mochi Dâu Kem",
+      "badge": "🍓",
+      "accent": "#FF8FAB",
+      "files": {
+        "strip-1x4": "./assets/frames/mochi-strawberry-strip-1x4.png",
+        "grid-2x2": "./assets/frames/mochi-strawberry-grid-2x2.png",
+        "strip-1x3": "./assets/frames/mochi-strawberry-strip-1x3.png",
+        "single-1x1": "./assets/frames/mochi-strawberry-single-1x1.png"
+      }
+    },
+    {
+      "id": "matcha-latte",
+      "name": "Matcha Latte",
+      "badge": "🍵",
+      "accent": "#74C69D",
+      "files": {
+        "strip-1x4": "./assets/frames/matcha-latte-strip-1x4.png",
+        "grid-2x2": "./assets/frames/matcha-latte-grid-2x2.png",
+        "strip-1x3": "./assets/frames/matcha-latte-strip-1x3.png",
+        "single-1x1": "./assets/frames/matcha-latte-single-1x1.png"
+      }
+    },
+    {
+      "id": "y2k-cyber-star",
+      "name": "Y2K Cyber Star",
+      "badge": "⭐",
+      "accent": "#B388EB",
+      "files": {
+        "strip-1x4": "./assets/frames/y2k-cyber-star-strip-1x4.png",
+        "grid-2x2": "./assets/frames/y2k-cyber-star-grid-2x2.png",
+        "strip-1x3": "./assets/frames/y2k-cyber-star-strip-1x3.png",
+        "single-1x1": "./assets/frames/y2k-cyber-star-single-1x1.png"
+      }
+    },
+    {
+      "id": "retro-film-35mm",
+      "name": "Retro Film 35mm",
+      "badge": "🎞️",
+      "accent": "#2B2529",
+      "files": {
+        "strip-1x4": "./assets/frames/retro-film-35mm-strip-1x4.png",
+        "grid-2x2": "./assets/frames/retro-film-35mm-grid-2x2.png",
+        "strip-1x3": "./assets/frames/retro-film-35mm-strip-1x3.png",
+        "single-1x1": "./assets/frames/retro-film-35mm-single-1x1.png"
+      }
+    },
+    {
+      "id": "happy-birthday",
+      "name": "Happy Birthday",
+      "badge": "🎂",
+      "accent": "#FFD166",
+      "files": {
+        "strip-1x4": "./assets/frames/happy-birthday-strip-1x4.png",
+        "grid-2x2": "./assets/frames/happy-birthday-grid-2x2.png",
+        "strip-1x3": "./assets/frames/happy-birthday-strip-1x3.png",
+        "single-1x1": "./assets/frames/happy-birthday-single-1x1.png"
+      }
+    },
+    {
+      "id": "couple-memory",
+      "name": "Kỷ Niệm Đôi",
+      "badge": "💌",
+      "accent": "#FF758F",
+      "files": {
+        "strip-1x4": "./assets/frames/couple-memory-strip-1x4.png",
+        "grid-2x2": "./assets/frames/couple-memory-grid-2x2.png",
+        "strip-1x3": "./assets/frames/couple-memory-strip-1x3.png",
+        "single-1x1": "./assets/frames/couple-memory-single-1x1.png"
+      }
+    }
+  ]
+}

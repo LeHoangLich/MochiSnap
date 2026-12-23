@@ -1,0 +1,4 @@
+# Runtime data (QR shares TTL 24h, CMS uploaded frames, local analytics DB)
+data/
+.DS_Store
+Thumbs.db
