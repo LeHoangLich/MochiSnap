@@ -221,6 +221,24 @@ export const OVERLAYS = Object.freeze([
   { id: 'y2k-viewfinder', name: 'Viewfinder Y2K', icon: '📼' },
 ]);
 
+export const FOOTER_FONTS = Object.freeze([
+  { id: 'quicksand', name: 'Mochi Tròn', family: '"Quicksand", "Nunito", sans-serif' },
+  { id: 'pacifico', name: 'Cổ Điển', family: '"Pacifico", cursive' },
+  { id: 'dancing', name: 'Chữ Ký', family: '"Dancing Script", cursive' },
+  { id: 'patrick', name: 'Viết Tay', family: '"Patrick Hand", cursive' },
+]);
+
+export const DOODLE_COLORS = Object.freeze([
+  { id: 'pink', name: 'Hồng Mochi', hex: '#FF7AA2' },
+  { id: 'white', name: 'Trắng Kem', hex: '#FFFFFF' },
+  { id: 'cocoa', name: 'Nâu Cacao', hex: '#4A383A' },
+  { id: 'butter', name: 'Vàng Bơ', hex: '#FFD166' },
+  { id: 'matcha', name: 'Xanh Matcha', hex: '#74C69D' },
+  { id: 'sky', name: 'Xanh Mây', hex: '#74C0FC' },
+  { id: 'lavender', name: 'Tím Lavender', hex: '#B197FC' },
+  { id: 'coral', name: 'Đỏ Dâu', hex: '#FF5D8F' },
+]);
+
 export const CAMERA_ERROR_MESSAGES = Object.freeze({
   InsecureContext: {
     title: 'Cần chạy trên kết nối an toàn (HTTPS)',

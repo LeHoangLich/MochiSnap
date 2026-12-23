@@ -196,12 +196,19 @@ body {
 }
 
 .panel {
+  min-width: 0;
+  max-width: 100%;
   background: rgba(255, 255, 255, 0.92);
   border: 1.5px solid var(--border-soft);
   border-radius: var(--radius-lg);
   padding: 16px;
   box-shadow: var(--shadow-card);
   backdrop-filter: blur(10px);
+}
+
+.customizer-card {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Multi-Layout Selector Bar */
@@ -787,18 +794,24 @@ body {
   gap: 16px;
 }
 
-/* Tabs */
+/* Tabs (6 tabs, cuộn ngang mượt trên màn hình nhỏ) */
 .tabs-bar {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  display: flex;
   gap: 4px;
   background: #fff4f7;
   padding: 5px;
   border-radius: var(--radius-md);
   margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .tab-btn {
+  flex: 1 0 auto;
   appearance: none;
   border: none;
   background: transparent;
@@ -806,7 +819,7 @@ body {
   font-family: var(--font-body);
   font-weight: 800;
   font-size: 0.76rem;
-  padding: 9px 4px;
+  padding: 9px 8px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: all 0.15s ease;
@@ -1479,6 +1492,305 @@ body {
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
   max-width: calc(100vw - 28px);
   text-align: center;
+}
+
+/* ==========================================================================
+   Phase 5: Ring Light, Studio Cam Drawer, Idol Live Overlay, Take Pool, Doodle & Fonts
+   ========================================================================== */
+
+.ring-light-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  transition: box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.idol-stage-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.idol-live-item {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.idol-live-item:active {
+  cursor: grabbing;
+}
+
+.idol-live-item img {
+  width: 100%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+}
+
+.studio-cam-drawer {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: #fff7fa;
+  border: 1.5px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.studio-cam-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.studio-cam-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--cocoa-text);
+}
+
+.studio-cam-sliders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.slider-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--cocoa-muted);
+}
+
+.slider-item strong {
+  color: #c7426b;
+}
+
+.soft-range {
+  width: 100%;
+  accent-color: var(--pink-primary);
+  cursor: pointer;
+}
+
+.pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mini-pill {
+  appearance: none;
+  border: 1.5px solid var(--border-soft);
+  background: #ffffff;
+  color: var(--cocoa-muted);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 0.76rem;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.mini-pill.is-active {
+  background: var(--pink-primary);
+  border-color: var(--pink-primary);
+  color: #ffffff;
+}
+
+.idol-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.idol-size-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.studio-cam-tip {
+  font-size: 0.74rem;
+  color: var(--cocoa-muted);
+  font-weight: 700;
+}
+
+.studio-cam-toggles {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-soft);
+}
+
+/* Swap slot active state & Take Pool */
+.slot-card.is-swap-source {
+  border-color: #72b88d;
+  box-shadow: 0 0 0 3px rgba(114, 184, 141, 0.35);
+}
+
+.take-pool-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--border-soft);
+}
+
+.take-pool-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.take-pool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.take-pool-btn {
+  appearance: none;
+  border: 1.5px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  cursor: pointer;
+  background: #fff1f5;
+  position: relative;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.take-pool-btn:hover {
+  transform: scale(1.03);
+  border-color: var(--pink-primary);
+}
+
+.take-pool-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Doodle & Typography Tab */
+.draw-box {
+  background: #fff7f9;
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.draw-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.draw-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.color-dots-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.color-dot {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(74, 56, 58, 0.22);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.color-dot.is-active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2.5px #ffffff, 0 0 0 4.5px var(--pink-primary);
+}
+
+.color-dot-auto {
+  width: auto;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: #ffffff;
+  color: var(--cocoa-text);
+}
+
+.draw-actions-row {
+  display: flex;
+  gap: 8px;
+}
+
+.free-text-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.free-text-row .text-input {
+  flex: 1 1 150px;
+  min-height: 36px;
+  font-size: 0.84rem;
+}
+
+.soft-select {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-soft);
+  background: #ffffff;
+  color: var(--cocoa-text);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* Live Doodle Canvas Layer over Strip Preview */
+.doodle-stage-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.doodle-stage-canvas.is-drawing-active {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 3px var(--pink-primary);
 }
 
 /* Responsive Breakpoints */

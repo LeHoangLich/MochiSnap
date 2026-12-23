@@ -29,7 +29,8 @@ export function buildFilename(format = 'png', prefix = 'mochisnap') {
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
   const ss = String(now.getSeconds()).padStart(2, '0');
-  const ext = format === 'jpeg' ? 'jpg' : 'png';
+  const extMap = { jpeg: 'jpg', png: 'png', gif: 'gif', mp4: 'mp4', webm: 'webm' };
+  const ext = extMap[format] || 'png';
   return `${prefix}-${y}${m}${d}-${hh}${mm}${ss}.${ext}`;
 }
 

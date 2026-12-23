@@ -1,7 +1,15 @@
 /**
  * MochiSnap — Bộ điều khiển ứng dụng chính (Giai đoạn 2: Đa bố cục, Thư viện khung PNG, Sticker kéo thả, ImageCapture HD)
  */
-import { BACKGROUNDS, FILTERS, LAYOUTS, LAYOUT_ORDER, OVERLAYS } from './constants.js';
+import {
+  BACKGROUNDS,
+  DOODLE_COLORS,
+  FILTERS,
+  FOOTER_FONTS,
+  LAYOUTS,
+  LAYOUT_ORDER,
+  OVERLAYS,
+} from './constants.js';
 import { CameraManager, loadImageFileToRawShot, mapCameraError } from './camera.js';
 import { playCountdownBeep, playShutterSound, unlockAudio } from './audio.js';
 import { getMochiSpeech, renderMochiSVG } from './mascot.js';
@@ -12,11 +20,15 @@ import {
   getStickerDataUrl,
   preloadAllStickers,
   registerCustomStickerFromFile,
+  registerTextSticker,
   removeCustomSticker,
   STICKER_PACK,
   StickerOverlayController,
 } from './stickers.js';
 import { renderQrSvg } from './qr.js';
+import { CameraIdolOverlay } from './idol-overlay.js';
+import { DoodleCanvasController } from './doodle.js';
+import { captureLiveFrame, exportLiveStripGif, exportLiveStripVideo } from './live-photo.js';
 
 const POSE_PAUSE_MS = 900;
 
@@ -37,6 +49,8 @@ const state = {
   hideFooterOnFrame: false,
 
   footerTitle: 'MochiSnap',
+  footerFont: 'quicksand',
+  footerColor: 'auto',
   showDate: true,
   countdownSec: 3,
   mirrored: true,
@@ -44,10 +58,28 @@ const state = {
   hdCaptureEnabled: true,
   exportFormat: 'png',
 
+  // Phase 5: Studio Cam (Đèn chụp đêm, Sáng/Mịn, Chụp dư, Đổi chỗ, Live Photo)
+  ringLightMode: 'off',
+  ringLightIntensity: 80,
+  beautyExposure: 0,
+  beautySoftGlow: 0,
+  extraTakesEnabled: false,
+  takePool: [],
+  swapSourceIndex: -1,
+  livePhotoEnabled: true,
+  liveClips: [null, null, null, null],
+
   // Sticker kéo thả
   stickers: [],
   selectedStickerId: null,
   draggingStickerId: null,
+
+  // Phase 5: Vẽ tay Purikura Doodle
+  drawMode: false,
+  doodleBrush: 'pastel',
+  doodleColor: '#FF7AA2',
+  doodleSize: 0.013,
+  doodleStrokes: [],
 
   isCapturing: false,
   cancelRequested: false,
@@ -60,6 +92,8 @@ const els = {
   mascotSpeech: document.getElementById('mascotSpeech'),
   placeholderMascot: document.getElementById('placeholderMascot'),
   layoutSelector: document.getElementById('layoutSelector'),
+  ringLightFrame: document.getElementById('ringLightFrame'),
+  idolStageLayer: document.getElementById('idolStageLayer'),
 
   cameraVideo: document.getElementById('cameraVideo'),
   stagePlaceholder: document.getElementById('stagePlaceholder'),
@@ -85,6 +119,25 @@ const els = {
   btnToggleSound: document.getElementById('btnToggleSound'),
   iconSound: document.getElementById('iconSound'),
   btnToggleHD: document.getElementById('btnToggleHD'),
+  btnToggleStudioCam: document.getElementById('btnToggleStudioCam'),
+  studioCamDrawer: document.getElementById('studioCamDrawer'),
+  rangeRingIntensity: document.getElementById('rangeRingIntensity'),
+  rangeExposure: document.getElementById('rangeExposure'),
+  valExposure: document.getElementById('valExposure'),
+  rangeSoftGlow: document.getElementById('rangeSoftGlow'),
+  valSoftGlow: document.getElementById('valSoftGlow'),
+  btnUploadIdol: document.getElementById('btnUploadIdol'),
+  chkIdolRemoveBg: document.getElementById('chkIdolRemoveBg'),
+  btnFlipIdol: document.getElementById('btnFlipIdol'),
+  btnRemoveIdol: document.getElementById('btnRemoveIdol'),
+  idolSizeRow: document.getElementById('idolSizeRow'),
+  rangeIdolSize: document.getElementById('rangeIdolSize'),
+  idolUploadStatus: document.getElementById('idolUploadStatus'),
+  chkExtraTakes: document.getElementById('chkExtraTakes'),
+  chkLivePhoto: document.getElementById('chkLivePhoto'),
+  takePoolSection: document.getElementById('takePoolSection'),
+  takePoolGrid: document.getElementById('takePoolGrid'),
+  btnClearTakePool: document.getElementById('btnClearTakePool'),
   btnCaptureAll: document.getElementById('btnCaptureAll'),
   labelCaptureAll: document.getElementById('labelCaptureAll'),
   btnUploadMulti: document.getElementById('btnUploadMulti'),
@@ -125,9 +178,22 @@ const els = {
   stripStage: document.getElementById('stripStage'),
   stripPreviewImg: document.getElementById('stripPreviewImg'),
   stickerStageOverlay: document.getElementById('stickerStageOverlay'),
+  btnToggleDrawMode: document.getElementById('btnToggleDrawMode'),
+  doodleColorRow: document.getElementById('doodleColorRow'),
+  btnDoodleUndo: document.getElementById('btnDoodleUndo'),
+  btnDoodleClear: document.getElementById('btnDoodleClear'),
+  footerFontRow: document.getElementById('footerFontRow'),
+  footerColorRow: document.getElementById('footerColorRow'),
+  inputFreeText: document.getElementById('inputFreeText'),
+  selectTextBg: document.getElementById('selectTextBg'),
+  btnAddFreeText: document.getElementById('btnAddFreeText'),
+  doodleStageCanvas: document.getElementById('doodleStageCanvas'),
+
   btnDownloadStrip: document.getElementById('btnDownloadStrip'),
   btnCreateQr: document.getElementById('btnCreateQr'),
   btnShareStrip: document.getElementById('btnShareStrip'),
+  btnExportLiveVideo: document.getElementById('btnExportLiveVideo'),
+  btnExportLiveGif: document.getElementById('btnExportLiveGif'),
   btnRetakeAll: document.getElementById('btnRetakeAll'),
 
   qrModal: document.getElementById('qrModal'),
@@ -143,10 +209,12 @@ const els = {
   fileInputSingle: document.getElementById('fileInputSingle'),
   fileInputFrame: document.getElementById('fileInputFrame'),
   fileInputSticker: document.getElementById('fileInputSticker'),
+  fileInputIdol: document.getElementById('fileInputIdol'),
 };
 
 const camera = new CameraManager(els.cameraVideo);
 const renderer = new StripRenderer();
+const idolOverlay = new CameraIdolOverlay(els.idolStageLayer);
 const frameImageCache = new Map();
 
 let currentPreviewUrl = null;
@@ -211,11 +279,44 @@ function sleep(ms) {
 
 function updateVideoStyle() {
   const filterMeta = FILTERS.find((f) => f.id === state.activeFilter) || FILTERS[0];
-  els.cameraVideo.style.filter = filterMeta.css;
+  const parts = [];
+  if (filterMeta.css && filterMeta.css !== 'none') parts.push(filterMeta.css);
+  const bright = 1 + state.beautyExposure * 0.01 + (state.beautySoftGlow / 100) * 0.08;
+  const contrast = 1 - (state.beautySoftGlow / 100) * 0.06;
+  if (Math.abs(bright - 1) > 0.005) parts.push(`brightness(${bright.toFixed(2)})`);
+  if (Math.abs(contrast - 1) > 0.005) parts.push(`contrast(${contrast.toFixed(2)})`);
+
+  els.cameraVideo.style.filter = parts.length ? parts.join(' ') : 'none';
   els.cameraVideo.classList.toggle('is-mirrored', state.mirrored);
   els.badgeFilter.textContent = filterMeta.name;
   els.btnToggleMirror.classList.toggle('is-active', state.mirrored);
   els.btnToggleMirror.setAttribute('aria-pressed', String(state.mirrored));
+}
+
+function updateRingLight() {
+  const mode = state.ringLightMode;
+  const alpha = (state.ringLightIntensity / 100).toFixed(2);
+  const colors = {
+    warm: `rgba(255, 245, 224, ${alpha})`,
+    pink: `rgba(255, 210, 226, ${alpha})`,
+    daylight: `rgba(236, 248, 255, ${alpha})`,
+  };
+  if (mode === 'off' || !colors[mode]) {
+    els.ringLightFrame.classList.add('hidden');
+    els.ringLightFrame.style.boxShadow = '';
+    els.rangeRingIntensity.classList.add('hidden');
+    return;
+  }
+  els.ringLightFrame.classList.remove('hidden');
+  els.ringLightFrame.style.boxShadow = `inset 0 0 0 22px ${colors[mode]}, inset 0 0 90px 28px ${colors[mode]}`;
+  els.rangeRingIntensity.classList.remove('hidden');
+}
+
+function updateLiveExportButtons() {
+  const count = getActiveLayout().shotCount;
+  const hasLive = state.liveClips.slice(0, count).some((c) => Array.isArray(c) && c.length > 1);
+  els.btnExportLiveVideo.classList.toggle('hidden', !hasLive);
+  els.btnExportLiveGif.classList.toggle('hidden', !hasLive);
 }
 
 function updateCameraUI() {
@@ -278,7 +379,11 @@ function updateLayoutDependentUI() {
 
   els.slotsHeadingText.textContent = `${count} khung ảnh của bạn`;
   if (!state.isCapturing) {
-    els.labelCaptureAll.textContent = count === 1 ? 'Chụp 1 tấm ngay' : `Chụp ${count} tấm tự động`;
+    if (state.extraTakesEnabled) {
+      els.labelCaptureAll.textContent = `Chụp ${count + 2} chọn ${count}`;
+    } else {
+      els.labelCaptureAll.textContent = count === 1 ? 'Chụp 1 tấm ngay' : `Chụp ${count} tấm tự động`;
+    }
   }
   els.previewDimLabel.textContent = `${layout.width} × ${layout.height}`;
   els.customFrameHeading.textContent = `Khung PNG riêng (${layout.width} × ${layout.height} px)`;
@@ -309,6 +414,7 @@ function renderSlots() {
     card.className = 'slot-card';
     if (rawCanvas) card.classList.add('is-filled');
     if (state.activeSlotIndex === idx) card.classList.add('is-active-slot');
+    if (state.swapSourceIndex === idx) card.classList.add('is-swap-source');
 
     const thumb = document.createElement('div');
     thumb.className = 'slot-thumb';
@@ -353,6 +459,32 @@ function renderSlots() {
       els.fileInputSingle.click();
     });
 
+    const btnSwap = document.createElement('button');
+    btnSwap.type = 'button';
+    btnSwap.className = 'slot-mini-btn';
+    btnSwap.title = state.swapSourceIndex === -1 ? `Đổi chỗ ô ${idx + 1}` : `Đổi với ô #${state.swapSourceIndex + 1}`;
+    btnSwap.textContent = '⇄';
+    btnSwap.disabled = count < 2 || state.isCapturing;
+    btnSwap.addEventListener('click', () => {
+      if (state.swapSourceIndex === -1) {
+        state.swapSourceIndex = idx;
+        renderSlots();
+        showToast(`Đang chọn ô #${idx + 1} — bấm ⇄ ở ô khác để đổi chỗ!`);
+      } else if (state.swapSourceIndex === idx) {
+        state.swapSourceIndex = -1;
+        renderSlots();
+      } else {
+        const a = state.swapSourceIndex;
+        const b = idx;
+        [state.rawShots[a], state.rawShots[b]] = [state.rawShots[b], state.rawShots[a]];
+        [state.liveClips[a], state.liveClips[b]] = [state.liveClips[b], state.liveClips[a]];
+        state.swapSourceIndex = -1;
+        renderSlots();
+        scheduleStripRender(10);
+        showToast(`Đã đổi chỗ ô #${a + 1} ↔ #${b + 1}!`);
+      }
+    });
+
     const btnDel = document.createElement('button');
     btnDel.type = 'button';
     btnDel.className = 'slot-mini-btn';
@@ -361,14 +493,59 @@ function renderSlots() {
     btnDel.disabled = !rawCanvas || state.isCapturing;
     btnDel.addEventListener('click', () => {
       state.rawShots[idx] = null;
+      state.liveClips[idx] = null;
+      if (state.swapSourceIndex === idx) state.swapSourceIndex = -1;
       renderSlots();
+      updateLiveExportButtons();
       scheduleStripRender();
     });
 
-    controls.append(btnRetake, btnUpload, btnDel);
+    controls.append(btnRetake, btnUpload, btnSwap, btnDel);
     card.append(thumb, controls);
     els.slotsGrid.appendChild(card);
   }
+
+  renderTakePool();
+}
+
+function renderTakePool() {
+  if (!state.takePool.length) {
+    els.takePoolSection.classList.add('hidden');
+    els.takePoolGrid.innerHTML = '';
+    return;
+  }
+
+  els.takePoolSection.classList.remove('hidden');
+  els.takePoolGrid.innerHTML = '';
+  const limit = getActiveLayout().shotCount;
+
+  state.takePool.forEach((item, poolIdx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'take-pool-btn';
+    btn.title = `Chọn tấm #${poolIdx + 1} đưa vào ô đang chọn (hoặc ô tiếp theo)`;
+    const img = document.createElement('img');
+    img.src = item.shot.toDataURL('image/jpeg', 0.68);
+    img.alt = `Ảnh chụp dư #${poolIdx + 1}`;
+    btn.appendChild(img);
+
+    btn.addEventListener('click', () => {
+      let targetIdx = state.swapSourceIndex >= 0 && state.swapSourceIndex < limit
+        ? state.swapSourceIndex
+        : state.rawShots.slice(0, limit).findIndex((s) => !s);
+      if (targetIdx === -1) targetIdx = poolIdx % limit;
+
+      state.rawShots[targetIdx] = item.shot;
+      state.liveClips[targetIdx] = item.clip || null;
+      state.swapSourceIndex = -1;
+      renderSlots();
+      updateLiveExportButtons();
+      scheduleStripRender(10);
+      showToast(`Đã đưa ảnh kho #${poolIdx + 1} vào ô #${targetIdx + 1}!`);
+    });
+
+    els.takePoolGrid.appendChild(btn);
+  });
 }
 
 async function renderStripNow() {
@@ -465,6 +642,40 @@ function mutateSelectedSticker(mutator) {
   if (!target) return;
   mutator(target);
   syncStickersAndRender();
+}
+
+const doodleController = new DoodleCanvasController(els.doodleStageCanvas, {
+  getBrushConfig: () => ({
+    brush: state.doodleBrush,
+    color: state.doodleColor,
+    sizeRatio: state.doodleSize,
+  }),
+  onStrokeComplete(stroke) {
+    state.doodleStrokes.push(stroke);
+    updateDoodleButtons();
+    renderStripNow();
+  },
+});
+
+function updateDoodleButtons() {
+  const hasStrokes = state.doodleStrokes.length > 0;
+  els.btnDoodleUndo.disabled = !hasStrokes;
+  els.btnDoodleClear.disabled = !hasStrokes;
+  els.btnToggleDrawMode.classList.toggle('btn-primary', state.drawMode);
+  els.btnToggleDrawMode.classList.toggle('btn-soft', !state.drawMode);
+  els.btnToggleDrawMode.setAttribute('aria-pressed', String(state.drawMode));
+  els.btnToggleDrawMode.textContent = state.drawMode ? '✅ Đang vẽ (bấm để tắt)' : '✏️ Bật chế độ vẽ';
+}
+
+function setDrawMode(enabled) {
+  state.drawMode = Boolean(enabled);
+  doodleController.setEnabled(state.drawMode);
+  if (state.drawMode && state.selectedStickerId) {
+    state.selectedStickerId = null;
+    stickerController.sync(state.stickers, null);
+    updateStickerToolbar();
+  }
+  updateDoodleButtons();
 }
 
 // --- Preset Frame Library ---
@@ -588,9 +799,15 @@ async function loadPresetFramesManifest() {
 }
 
 // --- Capture Pipeline ---
-async function runCountdown(slotIndex, totalLabel) {
+async function runCountdown(slotIndex, totalLabel, liveClipOut = null) {
   const secs = state.countdownSec;
-  if (secs <= 0) return true;
+  if (secs <= 0) {
+    if (liveClipOut && state.livePhotoEnabled) {
+      const f = captureLiveFrame(els.cameraVideo, state.mirrored, idolOverlay);
+      if (f) liveClipOut.push(f);
+    }
+    return true;
+  }
 
   els.countdownOverlay.classList.remove('hidden');
   els.countdownHint.textContent = totalLabel
@@ -616,6 +833,11 @@ async function runCountdown(slotIndex, totalLabel) {
       if (state.cancelRequested) {
         els.countdownOverlay.classList.add('hidden');
         return false;
+      }
+      // Bắt 10 khung hình Live Photo trong 1.2 giây cuối trước khi màn trập kêu
+      if (liveClipOut && state.livePhotoEnabled && s === 1 && liveClipOut.length < 10) {
+        const lf = captureLiveFrame(els.cameraVideo, state.mirrored, idolOverlay);
+        if (lf) liveClipOut.push(lf);
       }
       await sleep(100);
     }
@@ -659,7 +881,9 @@ async function captureSequence() {
   const ok = await ensureCameraReady();
   if (!ok) return;
 
-  const totalShots = getActiveLayout().shotCount;
+  const layoutShots = getActiveLayout().shotCount;
+  const totalShots = state.extraTakesEnabled ? layoutShots + 2 : layoutShots;
+  if (state.extraTakesEnabled) state.takePool = [];
   state.cancelRequested = false;
   setCapturingState(true);
   setMascot('countdown');
@@ -667,21 +891,34 @@ async function captureSequence() {
   for (let i = 0; i < totalShots; i++) {
     if (state.cancelRequested) break;
 
-    state.activeSlotIndex = i;
+    state.activeSlotIndex = i < layoutShots ? i : -1;
     els.badgeStep.textContent = `Tấm ${i + 1}/${totalShots}`;
     els.badgeStep.classList.remove('hidden');
     renderSlots();
 
-    const completed = await runCountdown(i, `tấm ${i + 1}/${totalShots}`);
+    const clipFrames = [];
+    const completed = await runCountdown(i, `tấm ${i + 1}/${totalShots}`, clipFrames);
     if (!completed) break;
 
     const frame = await camera.captureRawFrame(state.mirrored, state.hdCaptureEnabled);
     if (frame) {
+      if (idolOverlay.hasActiveImage()) {
+        idolOverlay.drawOnCanvas(frame.getContext('2d'), frame.width, frame.height);
+      }
       if (state.soundEnabled) playShutterSound();
       triggerFlash();
-      state.rawShots[i] = frame;
+
+      const validClip = clipFrames.length > 1 ? clipFrames : null;
+      if (i < layoutShots) {
+        state.rawShots[i] = frame;
+        state.liveClips[i] = validClip;
+      }
+      if (state.extraTakesEnabled) {
+        state.takePool.push({ shot: frame, clip: validClip });
+      }
       setMascot('flash', `Tách! Xong tấm ${i + 1}/${totalShots} rồi nè 🍡`);
       renderSlots();
+      updateLiveExportButtons();
       scheduleStripRender(10);
     }
 
@@ -727,13 +964,19 @@ async function captureSingleSlot(slotIdx) {
   els.badgeStep.classList.remove('hidden');
   setMascot('countdown', `Chuẩn bị chụp lại ô #${slotIdx + 1} nào! 🌸`);
 
-  const completed = await runCountdown(slotIdx, '');
+  const clipFrames = [];
+  const completed = await runCountdown(slotIdx, '', clipFrames);
   if (completed) {
     const frame = await camera.captureRawFrame(state.mirrored, state.hdCaptureEnabled);
     if (frame) {
+      if (idolOverlay.hasActiveImage()) {
+        idolOverlay.drawOnCanvas(frame.getContext('2d'), frame.width, frame.height);
+      }
       if (state.soundEnabled) playShutterSound();
       triggerFlash();
       state.rawShots[slotIdx] = frame;
+      state.liveClips[slotIdx] = clipFrames.length > 1 ? clipFrames : null;
+      updateLiveExportButtons();
       showToast(`Đã cập nhật ảnh ô #${slotIdx + 1}!`);
     }
   }
@@ -849,6 +1092,67 @@ function buildCustomizerOptions() {
   });
 
   renderStickerOptions();
+  buildDrawAndFontOptions();
+}
+
+function buildDrawAndFontOptions() {
+  // 8 màu vẽ tay Doodle
+  els.doodleColorRow.innerHTML = '';
+  DOODLE_COLORS.forEach((c) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `color-dot${c.hex === state.doodleColor ? ' is-active' : ''}`;
+    btn.style.background = c.hex;
+    btn.title = c.name;
+    btn.addEventListener('click', () => {
+      state.doodleColor = c.hex;
+      els.doodleColorRow.querySelectorAll('.color-dot').forEach((el) => el.classList.toggle('is-active', el === btn));
+    });
+    els.doodleColorRow.appendChild(btn);
+  });
+
+  // 4 Font chữ tiếng Việt
+  els.footerFontRow.innerHTML = '';
+  FOOTER_FONTS.forEach((f) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `mini-pill${f.id === state.footerFont ? ' is-active' : ''}`;
+    btn.style.fontFamily = f.family;
+    btn.textContent = f.name;
+    btn.addEventListener('click', () => {
+      state.footerFont = f.id;
+      els.footerFontRow.querySelectorAll('.mini-pill').forEach((el) => el.classList.toggle('is-active', el === btn));
+      scheduleStripRender(10);
+    });
+    els.footerFontRow.appendChild(btn);
+  });
+
+  // Màu chữ Footer (Tự động + 6 màu nổi bật)
+  els.footerColorRow.innerHTML = '';
+  const autoBtn = document.createElement('button');
+  autoBtn.type = 'button';
+  autoBtn.className = `color-dot color-dot-auto${state.footerColor === 'auto' ? ' is-active' : ''}`;
+  autoBtn.textContent = 'Tự động';
+  autoBtn.addEventListener('click', () => {
+    state.footerColor = 'auto';
+    els.footerColorRow.querySelectorAll('.color-dot').forEach((el) => el.classList.toggle('is-active', el === autoBtn));
+    scheduleStripRender(10);
+  });
+  els.footerColorRow.appendChild(autoBtn);
+
+  ['#4A383A', '#FFFFFF', '#FF5D8F', '#5C4B99', '#2F5D42', '#B5651D'].forEach((hex) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `color-dot${state.footerColor === hex ? ' is-active' : ''}`;
+    btn.style.background = hex;
+    btn.title = `Màu chữ ${hex}`;
+    btn.addEventListener('click', () => {
+      state.footerColor = hex;
+      els.footerColorRow.querySelectorAll('.color-dot').forEach((el) => el.classList.toggle('is-active', el === btn));
+      scheduleStripRender(10);
+    });
+    els.footerColorRow.appendChild(btn);
+  });
 }
 
 function renderStickerOptions() {
@@ -942,6 +1246,110 @@ function bindEvents() {
     );
   });
 
+  // Ngăn ✨ Studio Cam (đóng/mở)
+  els.btnToggleStudioCam.addEventListener('click', () => {
+    const willOpen = els.studioCamDrawer.classList.contains('hidden');
+    els.studioCamDrawer.classList.toggle('hidden', !willOpen);
+    els.btnToggleStudioCam.classList.toggle('is-active', willOpen);
+    els.btnToggleStudioCam.setAttribute('aria-expanded', String(willOpen));
+  });
+
+  // Đèn chụp đêm (Ring Light)
+  document.querySelectorAll('[data-ring]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.ringLightMode = btn.dataset.ring;
+      document.querySelectorAll('[data-ring]').forEach((el) => el.classList.toggle('is-active', el === btn));
+      updateRingLight();
+    });
+  });
+  els.rangeRingIntensity.addEventListener('input', (e) => {
+    state.ringLightIntensity = Number(e.target.value);
+    updateRingLight();
+  });
+
+  // Thanh kéo Sáng / Mịn nhẹ
+  els.rangeExposure.addEventListener('input', (e) => {
+    state.beautyExposure = Number(e.target.value);
+    els.valExposure.textContent = state.beautyExposure > 0 ? `+${state.beautyExposure}` : String(state.beautyExposure);
+    updateVideoStyle();
+    scheduleStripRender(40);
+  });
+  els.rangeSoftGlow.addEventListener('input', (e) => {
+    state.beautySoftGlow = Number(e.target.value);
+    els.valSoftGlow.textContent = `${state.beautySoftGlow}%`;
+    updateVideoStyle();
+    scheduleStripRender(40);
+  });
+
+  // Chụp cùng Idol / Bạn ở xa
+  els.btnUploadIdol.addEventListener('click', () => {
+    els.fileInputIdol.value = '';
+    els.fileInputIdol.click();
+  });
+
+  els.fileInputIdol.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    els.btnUploadIdol.disabled = true;
+    els.idolUploadStatus.classList.remove('hidden');
+    els.idolUploadStatus.textContent = 'Đang xử lý ảnh ghép lên camera...';
+
+    try {
+      const { record, fallbackUsed } = await registerCustomStickerFromFile(file, {
+        removeBg: els.chkIdolRemoveBg.checked,
+        whiteOutline: false,
+        onStatus: (msg) => {
+          els.idolUploadStatus.textContent = msg;
+        },
+      });
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = record.src;
+      });
+      idolOverlay.setImage(img, record.src);
+      els.btnFlipIdol.classList.remove('hidden');
+      els.btnRemoveIdol.classList.remove('hidden');
+      els.idolSizeRow.classList.remove('hidden');
+      els.rangeIdolSize.value = String(Math.round(idolOverlay.size * 100));
+      renderStickerOptions();
+      showToast(
+        fallbackUsed
+          ? 'Đã gắn ảnh lên camera (dùng ảnh gốc). Kéo trực tiếp để canh dáng!'
+          : 'Đã tách nền & gắn lên camera! Kéo trực tiếp để canh dáng nhé ⭐',
+      );
+    } catch {
+      showToast('Không thể đọc file ảnh này.');
+    } finally {
+      els.btnUploadIdol.disabled = false;
+      els.idolUploadStatus.classList.add('hidden');
+    }
+  });
+
+  els.btnFlipIdol.addEventListener('click', () => idolOverlay.toggleFlip());
+  els.rangeIdolSize.addEventListener('input', (e) => idolOverlay.setSize(Number(e.target.value) / 100));
+  els.btnRemoveIdol.addEventListener('click', () => {
+    idolOverlay.clear();
+    els.btnFlipIdol.classList.add('hidden');
+    els.btnRemoveIdol.classList.add('hidden');
+    els.idolSizeRow.classList.add('hidden');
+    showToast('Đã gỡ ảnh Idol khỏi camera.');
+  });
+
+  // Chụp dư +2 tấm & Ghi Live Photo
+  els.chkExtraTakes.addEventListener('change', (e) => {
+    state.extraTakesEnabled = e.target.checked;
+    updateLayoutDependentUI();
+  });
+  els.chkLivePhoto.addEventListener('change', (e) => {
+    state.livePhotoEnabled = e.target.checked;
+  });
+  els.btnClearTakePool.addEventListener('click', () => {
+    state.takePool = [];
+    renderTakePool();
+  });
+
   document.querySelectorAll('.timer-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.countdownSec = Number(btn.dataset.sec);
@@ -955,7 +1363,11 @@ function bindEvents() {
 
   const clearAllShots = () => {
     state.rawShots = [null, null, null, null];
+    state.liveClips = [null, null, null, null];
+    state.takePool = [];
+    state.swapSourceIndex = -1;
     renderSlots();
+    updateLiveExportButtons();
     scheduleStripRender(10);
     setMascot(camera.isActive ? 'ready' : 'idle', 'Đã làm trống các ô! Chụp lại bộ mới siêu xinh nha ✨');
   };
@@ -1028,7 +1440,67 @@ function bindEvents() {
       document.querySelectorAll('.tab-pane').forEach((pane) => {
         pane.classList.toggle('is-active', pane.id === `tab-${target}`);
       });
+      if (target !== 'draw' && state.drawMode) {
+        setDrawMode(false);
+      }
     });
+  });
+
+  // Tab ✏️ Vẽ & Chữ
+  els.btnToggleDrawMode.addEventListener('click', () => {
+    setDrawMode(!state.drawMode);
+    if (state.drawMode) {
+      showToast('Đã bật chế độ vẽ tay — vẽ trực tiếp lên ảnh xem trước nhé ✏️');
+    }
+  });
+  document.querySelectorAll('[data-brush]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.doodleBrush = btn.dataset.brush;
+      document.querySelectorAll('[data-brush]').forEach((el) => el.classList.toggle('is-active', el === btn));
+    });
+  });
+  document.querySelectorAll('[data-size]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.doodleSize = Number(btn.dataset.size);
+      document.querySelectorAll('[data-size]').forEach((el) => el.classList.toggle('is-active', el === btn));
+    });
+  });
+  els.btnDoodleUndo.addEventListener('click', () => {
+    if (!state.doodleStrokes.length) return;
+    state.doodleStrokes.pop();
+    updateDoodleButtons();
+    renderStripNow();
+  });
+  els.btnDoodleClear.addEventListener('click', () => {
+    state.doodleStrokes = [];
+    updateDoodleButtons();
+    renderStripNow();
+    showToast('Đã xóa toàn bộ nét vẽ tay.');
+  });
+
+  els.btnAddFreeText.addEventListener('click', async () => {
+    const rawText = els.inputFreeText.value.trim();
+    if (!rawText) {
+      showToast('Hãy gõ nội dung chữ trước khi thả lên ảnh nhé!');
+      return;
+    }
+    const fontMeta = FOOTER_FONTS.find((f) => f.id === state.footerFont) || FOOTER_FONTS[0];
+    const color = state.footerColor === 'auto' ? '#4A383A' : state.footerColor;
+    try {
+      const record = await registerTextSticker({
+        text: rawText,
+        fontFamily: fontMeta.family,
+        color,
+        pillBg: els.selectTextBg.value,
+      });
+      if (state.drawMode) setDrawMode(false);
+      els.inputFreeText.value = '';
+      renderStickerOptions();
+      addStickerToStage(record.id);
+      showToast('Đã thả chữ lên ảnh! Kéo thả & phóng to như sticker nhé ✨');
+    } catch (err) {
+      showToast(err.message || 'Không thể tạo nhãn chữ.');
+    }
   });
 
   // Bấm vùng ngoài sticker để bỏ chọn (giúp xem ảnh sạch & nhấn giữ lưu dễ dàng)
@@ -1300,6 +1772,37 @@ function bindEvents() {
     } catch {
       showToast('Lỗi kết nối khi xóa ảnh.');
       els.btnDeleteQrShare.disabled = false;
+    }
+  });
+
+  // Xuất Live Photo Video (.mp4/.webm) & Ảnh động GIF (.gif)
+  els.btnExportLiveVideo.addEventListener('click', async () => {
+    els.btnExportLiveVideo.disabled = true;
+    showToast('Đang kết xuất Video Live Photo...', 3500);
+    try {
+      const { blob, ext } = await exportLiveStripVideo(renderer, state, 10);
+      const filename = buildFilename(ext, `mochisnap-live-${state.activeLayoutId}`);
+      downloadBlob(blob, filename);
+      showToast(`Đã tải xuống Video Live (${filename}) 🎬`);
+    } catch (err) {
+      showToast(err.message || 'Không thể xuất Video Live Photo.', 3500);
+    } finally {
+      els.btnExportLiveVideo.disabled = false;
+    }
+  });
+
+  els.btnExportLiveGif.addEventListener('click', async () => {
+    els.btnExportLiveGif.disabled = true;
+    showToast('Đang tạo ảnh động GIF (chạy trên máy bạn)...', 3500);
+    try {
+      const blob = await exportLiveStripGif(renderer, state, 10);
+      const filename = buildFilename('gif', `mochisnap-live-${state.activeLayoutId}`);
+      downloadBlob(blob, filename);
+      showToast(`Đã tải xuống ảnh động GIF (${filename}) 🎞️`);
+    } catch (err) {
+      showToast(err.message || 'Không thể tạo ảnh động GIF.', 3500);
+    } finally {
+      els.btnExportLiveGif.disabled = false;
     }
   });
 

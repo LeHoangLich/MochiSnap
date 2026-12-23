@@ -3,9 +3,10 @@
  * 1. Nền -> 2. Ô ảnh (lọc pixel + bo góc 20px) -> 3. Lớp phủ Canvas 2D
  * -> 4. Khung PNG (Thư viện / Tự tải) -> 5. Chữ chân trang -> 6. Sticker SVG
  */
-import { BACKGROUNDS, LAYOUTS, STRIP_LAYOUT } from './constants.js';
-import { applyPixelFilter } from './filters.js';
+import { BACKGROUNDS, FOOTER_FONTS, LAYOUTS, STRIP_LAYOUT } from './constants.js';
+import { applyBeautyAdjustments, applyPixelFilter } from './filters.js';
 import { getCachedStickerImage } from './stickers.js';
+import { drawDoodleStrokes } from './doodle.js';
 
 function roundedRectPath(ctx, x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
@@ -422,7 +423,9 @@ function drawFooter(ctx, state, bgMeta, layout) {
   const { width, height, footerH } = layout;
   const centerY = height - footerH / 2;
   const isDarkPreset = state.activePresetFrameId === 'retro-film-35mm';
-  const textColor = isDarkPreset ? '#F9F3F5' : bgMeta?.textColor || '#4A383A';
+  const defaultColor = isDarkPreset ? '#F9F3F5' : bgMeta?.textColor || '#4A383A';
+  const textColor = state.footerColor && state.footerColor !== 'auto' ? state.footerColor : defaultColor;
+  const fontMeta = FOOTER_FONTS.find((f) => f.id === state.footerFont) || FOOTER_FONTS[0];
   const title = (state.footerTitle || '').trim();
 
   ctx.save();
@@ -431,7 +434,7 @@ function drawFooter(ctx, state, bgMeta, layout) {
   ctx.textBaseline = 'middle';
 
   if (title) {
-    ctx.font = '700 42px "Quicksand", "Nunito", sans-serif';
+    ctx.font = `700 44px ${fontMeta.family}`;
     ctx.fillText(title, width / 2, state.showDate ? centerY - 18 : centerY);
   }
 
@@ -486,7 +489,7 @@ export class StripRenderer {
     this.tempCtx = this.tempShotCanvas.getContext('2d', { willReadFrequently: true });
   }
 
-  render(state) {
+  render(state, overrideShots = null) {
     const layout = LAYOUTS[state.activeLayoutId] || STRIP_LAYOUT;
     const { width, height, slotW, slotH, radius, slots } = layout;
 
@@ -501,9 +504,15 @@ export class StripRenderer {
     // Lớp 1: Nền
     const bgMeta = drawBackground(ctx, state.activeBg, layout);
 
-    // Lớp 2: Các ô ảnh theo bố cục
+    // Lớp 2: Các ô ảnh theo bố cục (lọc pixel + chỉnh Sáng/Mịn)
+    const shotsSource = overrideShots || state.rawShots;
+    const beautyOpts = {
+      exposure: state.beautyExposure || 0,
+      softGlow: state.beautySoftGlow || 0,
+    };
+
     slots.forEach((slot, idx) => {
-      const rawShot = state.rawShots[idx];
+      const rawShot = shotsSource[idx];
 
       ctx.save();
       roundedRectPath(ctx, slot.x, slot.y, slotW, slotH, radius);
@@ -513,6 +522,7 @@ export class StripRenderer {
         this.tempCtx.clearRect(0, 0, slotW, slotH);
         this.tempCtx.drawImage(rawShot, 0, 0, slotW, slotH);
         applyPixelFilter(this.tempCtx, slotW, slotH, state.activeFilter);
+        applyBeautyAdjustments(this.tempCtx, slotW, slotH, beautyOpts);
         ctx.drawImage(this.tempShotCanvas, slot.x, slot.y, slotW, slotH);
       } else {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
@@ -550,10 +560,28 @@ export class StripRenderer {
     // Lớp 5: Chữ chân trang & ngày chụp
     drawFooter(ctx, state, bgMeta, layout);
 
-    // Lớp 6: Sticker kéo thả (tạm ẩn đúng sticker đang kéo để tránh bóng mờ)
-    drawStickers(ctx, state.stickers, layout, state.draggingStickerId);
+    // Lớp 6: Sticker & Chữ kéo thả (tạm ẩn đúng sticker đang kéo để tránh bóng mờ)
+    drawStickers(ctx, state.stickers, layout, overrideShots ? null : state.draggingStickerId);
+
+    // Lớp 7: Nét vẽ tay Purikura Doodle
+    drawDoodleStrokes(ctx, state.doodleStrokes, width, height);
 
     return this.canvas;
+  }
+
+  /**
+   * Vẽ 1 khung hình thứ frameIndex cho Live Photo (Video/GIF) giữ đủ 7 lớp trang trí
+   */
+  renderLiveFrame(state, frameIndex) {
+    const layout = LAYOUTS[state.activeLayoutId] || STRIP_LAYOUT;
+    const frameShots = layout.slots.map((_, idx) => {
+      const clip = state.liveClips?.[idx];
+      if (clip && clip.length > 0) {
+        return clip[frameIndex % clip.length];
+      }
+      return state.rawShots[idx];
+    });
+    return this.render(state, frameShots);
   }
 }
 

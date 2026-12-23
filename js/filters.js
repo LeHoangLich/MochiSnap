@@ -102,3 +102,48 @@ export function applyPixelFilter(ctx, width, height, filterId) {
   transformPixelData(imageData.data, filterId);
   ctx.putImageData(imageData, 0, 0);
 }
+
+/**
+ * Chỉnh độ sáng (exposure: -20..+30) và làm mịn/sáng da nhẹ (softGlow: 0..100)
+ * Xử lý trực tiếp trên pixel — 100% tương thích iOS Safari/WebKit
+ */
+export function applyBeautyPixelData(data, exposure = 0, softGlow = 0) {
+  if (!exposure && !softGlow) return data;
+  const expOffset = exposure * 1.65;
+  const glowLift = (softGlow / 100) * 14;
+  const glowContrast = 1 - (softGlow / 100) * 0.08;
+  const warmR = (softGlow / 100) * 5;
+
+  const len = data.length;
+  for (let i = 0; i < len; i += 4) {
+    let r = data[i];
+    let g = data[i + 1];
+    let b = data[i + 2];
+
+    if (exposure) {
+      // Nâng/hạ sáng mượt theo đường cong nhẹ (giảm cháy vùng sáng)
+      const factor = 1 + exposure * 0.008;
+      r = r * factor + expOffset * 0.45;
+      g = g * factor + expOffset * 0.45;
+      b = b * factor + expOffset * 0.45;
+    }
+
+    if (softGlow > 0) {
+      r = (r - 128) * glowContrast + 128 + glowLift + warmR;
+      g = (g - 128) * glowContrast + 128 + glowLift + warmR * 0.35;
+      b = (b - 128) * glowContrast + 128 + glowLift * 0.85;
+    }
+
+    data[i] = clampByte(r);
+    data[i + 1] = clampByte(g);
+    data[i + 2] = clampByte(b);
+  }
+  return data;
+}
+
+export function applyBeautyAdjustments(ctx, width, height, { exposure = 0, softGlow = 0 } = {}) {
+  if (!exposure && !softGlow) return;
+  const imageData = ctx.getImageData(0, 0, width, height);
+  applyBeautyPixelData(imageData.data, exposure, softGlow);
+  ctx.putImageData(imageData, 0, 0);
+}

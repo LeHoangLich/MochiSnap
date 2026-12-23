@@ -311,6 +311,68 @@ export async function registerCustomStickerFromFile(
   return { record, bgRemoved, fallbackUsed };
 }
 
+/**
+ * Tạo sticker chữ tự do kéo thả (dạng PNG nét cao hỗ trợ đầy đủ dấu tiếng Việt)
+ */
+export async function registerTextSticker({
+  text,
+  fontFamily = '"Quicksand", "Nunito", sans-serif',
+  color = '#4A383A',
+  pillBg = 'none',
+}) {
+  const clean = String(text || '').trim().slice(0, 40);
+  if (!clean) throw new Error('Vui lòng nhập nội dung chữ.');
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const fontSize = 54;
+  ctx.font = `700 ${fontSize}px ${fontFamily}`;
+  const metrics = ctx.measureText(clean);
+  const textW = Math.ceil(metrics.width);
+  const padX = pillBg === 'none' ? 24 : 36;
+  const padY = pillBg === 'none' ? 20 : 22;
+
+  canvas.width = Math.max(120, textW + padX * 2);
+  canvas.height = fontSize + padY * 2;
+
+  ctx.font = `700 ${fontSize}px ${fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (pillBg !== 'none') {
+    const r = canvas.height / 2;
+    ctx.fillStyle = pillBg;
+    ctx.beginPath();
+    ctx.moveTo(r, 4);
+    ctx.arcTo(canvas.width - 4, 4, canvas.width - 4, canvas.height - 4, r - 4);
+    ctx.arcTo(canvas.width - 4, canvas.height - 4, 4, canvas.height - 4, r - 4);
+    ctx.arcTo(4, canvas.height - 4, 4, 4, r - 4);
+    ctx.arcTo(4, 4, canvas.width - 4, 4, r - 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(74, 56, 58, 0.18)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  } else {
+    // Viền trắng nhẹ giúp chữ nổi bật trên mọi nền ảnh
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.strokeText(clean, canvas.width / 2, canvas.height / 2 + 2);
+  }
+
+  ctx.fillStyle = color;
+  ctx.fillText(clean, canvas.width / 2, canvas.height / 2 + 2);
+
+  const dataUrl = canvas.toDataURL('image/png');
+  const img = await loadImageFromUrl(dataUrl);
+  const id = `custom-text-${customStickerSeq++}`;
+  const record = { id, name: clean.slice(0, 12), src: dataUrl, isCustom: true, isText: true };
+  customStickers.set(id, record);
+  imageCache.set(id, img);
+  return record;
+}
+
 export function loadStickerImage(stickerId) {
   if (imageCache.has(stickerId)) {
     return Promise.resolve(imageCache.get(stickerId));

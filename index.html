@@ -14,10 +14,12 @@
   <link rel="apple-touch-icon" href="./assets/icon-mochi.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Nunito:wght@500;600;700;800&family=Pacifico&family=Patrick+Hand&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
+  <!-- Viền đèn chụp đêm (Screen Ring Light) -->
+  <div class="ring-light-frame hidden" id="ringLightFrame" aria-hidden="true"></div>
   <div class="bg-decor" aria-hidden="true">
     <span class="blob blob-1"></span>
     <span class="blob blob-2"></span>
@@ -64,6 +66,9 @@
         <div class="stage-wrapper">
           <div class="camera-stage" id="cameraStage">
             <video id="cameraVideo" playsinline webkit-playsinline muted autoplay></video>
+
+            <!-- Lớp Chụp cùng Idol / Bạn ở xa trực tiếp trên khung Camera -->
+            <div class="idol-stage-layer hidden" id="idolStageLayer" aria-label="Ảnh chụp cùng Idol trên camera"></div>
 
             <!-- Placeholder khi chưa bật camera -->
             <div class="stage-placeholder" id="stagePlaceholder">
@@ -136,12 +141,74 @@
             <span>HD</span>
           </button>
 
+          <button type="button" class="chip-btn" id="btnToggleStudioCam" title="Mở Đèn chụp đêm, Chụp cùng Idol, Sáng/Mịn, Chụp dư & Live Photo" aria-expanded="false">
+            <span class="chip-icon">🎛️</span>
+            <span>Studio Cam</span>
+          </button>
+
           <div class="timer-group" role="group" aria-label="Thời gian đếm ngược">
             <span class="timer-label">⏱️</span>
             <button type="button" class="timer-pill" data-sec="0">0s</button>
             <button type="button" class="timer-pill" data-sec="1">1s</button>
             <button type="button" class="timer-pill is-active" data-sec="3">3s</button>
             <button type="button" class="timer-pill" data-sec="5">5s</button>
+          </div>
+        </div>
+
+        <!-- Ngăn ✨ Studio Cam (đóng/mở gọn gàng) -->
+        <div class="studio-cam-drawer hidden" id="studioCamDrawer">
+          <div class="studio-cam-row">
+            <span class="studio-cam-label">💡 Đèn chụp đêm</span>
+            <div class="pill-group" id="ringLightGroup">
+              <button type="button" class="mini-pill is-active" data-ring="off">Tắt</button>
+              <button type="button" class="mini-pill" data-ring="warm">Trắng ấm</button>
+              <button type="button" class="mini-pill" data-ring="pink">Hồng đào</button>
+              <button type="button" class="mini-pill" data-ring="daylight">Sáng ngày</button>
+            </div>
+            <input type="range" id="rangeRingIntensity" class="soft-range hidden" min="40" max="100" value="80" title="Độ sáng đèn màn hình" />
+          </div>
+
+          <div class="studio-cam-row studio-cam-sliders">
+            <label class="slider-item">
+              <span>☀️ Độ sáng <strong id="valExposure">0</strong></span>
+              <input type="range" id="rangeExposure" class="soft-range" min="-20" max="30" value="0" />
+            </label>
+            <label class="slider-item">
+              <span>🌸 Mịn da nhẹ <strong id="valSoftGlow">0%</strong></span>
+              <input type="range" id="rangeSoftGlow" class="soft-range" min="0" max="100" value="0" />
+            </label>
+          </div>
+
+          <div class="studio-cam-row">
+            <span class="studio-cam-label">⭐ Chụp cùng Idol / Bạn ở xa</span>
+            <div class="idol-controls">
+              <button type="button" class="btn btn-soft btn-sm" id="btnUploadIdol">📤 Chọn ảnh ghép lên Cam</button>
+              <label class="switch-label" for="chkIdolRemoveBg">
+                <input type="checkbox" id="chkIdolRemoveBg" checked />
+                <span>✨ Tự tách nền AI</span>
+              </label>
+              <button type="button" class="mini-tool-btn hidden" id="btnFlipIdol" title="Lật ngang ảnh Idol">⇄ Lật</button>
+              <button type="button" class="mini-tool-btn hidden" id="btnRemoveIdol" title="Gỡ ảnh Idol">✕ Gỡ</button>
+            </div>
+            <div class="idol-size-row hidden" id="idolSizeRow">
+              <label class="slider-item">
+                <span>Cỡ ảnh Idol</span>
+                <input type="range" id="rangeIdolSize" class="soft-range" min="25" max="95" value="54" />
+              </label>
+              <span class="studio-cam-tip">Kéo trực tiếp ảnh trên khung camera để canh dáng!</span>
+            </div>
+            <div class="sticker-status-banner hidden" id="idolUploadStatus" role="status"></div>
+          </div>
+
+          <div class="studio-cam-row studio-cam-toggles">
+            <label class="switch-label" for="chkExtraTakes">
+              <input type="checkbox" id="chkExtraTakes" />
+              <span>🎯 Chụp dư +2 tấm để chọn tấm đẹp nhất</span>
+            </label>
+            <label class="switch-label" for="chkLivePhoto">
+              <input type="checkbox" id="chkLivePhoto" checked />
+              <span>🎬 Ghi Live Photo hậu trường (Video / GIF)</span>
+            </label>
           </div>
         </div>
 
@@ -166,6 +233,15 @@
           <div class="slots-grid" id="slotsGrid">
             <!-- Render bằng JS -->
           </div>
+
+          <!-- Kho ảnh chụp dư (+2 tấm để chọn tấm đẹp) -->
+          <div class="take-pool-section hidden" id="takePoolSection">
+            <div class="section-head">
+              <h3 class="take-pool-title">🎯 Kho ảnh vừa chụp (bấm vào ảnh để đưa lên dải)</h3>
+              <button type="button" class="text-btn" id="btnClearTakePool">Xóa kho</button>
+            </div>
+            <div class="take-pool-grid" id="takePoolGrid"></div>
+          </div>
         </div>
       </section>
 
@@ -177,6 +253,7 @@
             <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="backgrounds">🎨 Nền</button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="overlays">🎀 Phủ</button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="stickers">🧸 Sticker</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="draw">✏️ Vẽ & Chữ</button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="frame">🖼️ Khung</button>
           </div>
 
@@ -227,7 +304,52 @@
             <div class="option-grid option-grid-stickers" id="stickerOptions"></div>
           </div>
 
-          <!-- Tab 5: Thư viện khung PNG & Chữ chân trang -->
+          <!-- Tab 5: Vẽ tay Purikura & Font / Chữ kéo thả -->
+          <div class="tab-pane" id="tab-draw" role="tabpanel">
+            <div class="form-stack">
+              <div class="draw-box">
+                <div class="draw-box-head">
+                  <strong>✏️ Vẽ tay & Ký tên trực tiếp</strong>
+                  <button type="button" class="btn btn-soft btn-sm" id="btnToggleDrawMode" aria-pressed="false">✏️ Bật chế độ vẽ</button>
+                </div>
+                <div class="draw-controls-row">
+                  <div class="pill-group" id="brushTypeGroup">
+                    <button type="button" class="mini-pill is-active" data-brush="pastel">Pastel</button>
+                    <button type="button" class="mini-pill" data-brush="neon">Neon</button>
+                    <button type="button" class="mini-pill" data-brush="sparkle">✨ Kim tuyến</button>
+                  </div>
+                  <div class="pill-group" id="brushSizeGroup">
+                    <button type="button" class="mini-pill" data-size="0.007">Nhỏ</button>
+                    <button type="button" class="mini-pill is-active" data-size="0.013">Vừa</button>
+                    <button type="button" class="mini-pill" data-size="0.022">To</button>
+                  </div>
+                </div>
+                <div class="color-dots-row" id="doodleColorRow"></div>
+                <div class="draw-actions-row">
+                  <button type="button" class="mini-tool-btn" id="btnDoodleUndo" disabled>↶ Hoàn tác</button>
+                  <button type="button" class="mini-tool-btn mini-tool-clear" id="btnDoodleClear" disabled>🗑️ Xóa nét vẽ</button>
+                </div>
+              </div>
+
+              <div class="draw-box">
+                <strong>🔤 Font chữ chân trang & Chữ kéo thả</strong>
+                <div class="pill-group" id="footerFontRow"></div>
+                <div class="color-dots-row" id="footerColorRow"></div>
+                <div class="free-text-row">
+                  <input type="text" id="inputFreeText" class="text-input" maxlength="40" placeholder="Gõ chữ tự do thả lên ảnh..." />
+                  <select id="selectTextBg" class="soft-select" title="Kiểu nền nhãn chữ">
+                    <option value="none">Chữ viền trắng</option>
+                    <option value="#FFE4EC">Nhãn hồng</option>
+                    <option value="#E3F5E8">Nhãn matcha</option>
+                    <option value="#FFF4CC">Nhãn vàng bơ</option>
+                  </select>
+                  <button type="button" class="btn btn-soft btn-sm" id="btnAddFreeText">➕ Thả chữ</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 6: Thư viện khung PNG & Chữ chân trang -->
           <div class="tab-pane" id="tab-frame" role="tabpanel">
             <div class="form-stack">
               <div class="field-group">
@@ -283,6 +405,7 @@
             <div class="strip-stage" id="stripStage">
               <img id="stripPreviewImg" class="strip-preview-img" alt="Xem trước ảnh photobooth MochiSnap" />
               <div class="sticker-stage-overlay" id="stickerStageOverlay" aria-label="Lớp chỉnh sticker trực tiếp"></div>
+              <canvas class="doodle-stage-canvas" id="doodleStageCanvas" aria-label="Lớp vẽ tay trực tiếp"></canvas>
             </div>
           </div>
 
@@ -299,6 +422,12 @@
             </button>
             <button type="button" class="btn btn-matcha" id="btnShareStrip">
               💌 Chia sẻ
+            </button>
+            <button type="button" class="btn btn-soft hidden" id="btnExportLiveVideo">
+              🎬 Video Live
+            </button>
+            <button type="button" class="btn btn-soft hidden" id="btnExportLiveGif">
+              🎞️ Ảnh động GIF
             </button>
             <button type="button" class="btn btn-ghost" id="btnRetakeAll">
               ↺ Chụp lại
@@ -346,6 +475,7 @@
   <input type="file" id="fileInputSingle" accept="image/*" class="sr-only" />
   <input type="file" id="fileInputFrame" accept="image/png" class="sr-only" />
   <input type="file" id="fileInputSticker" accept="image/*" multiple class="sr-only" />
+  <input type="file" id="fileInputIdol" accept="image/*" class="sr-only" />
 
   <script type="module" src="./js/app.js"></script>
 </body>
