@@ -123,9 +123,10 @@ export async function preloadAllStickers() {
  * Bộ điều khiển kéo thả / phóng to / xoay / xóa sticker trực tiếp trên lớp phủ xem trước
  */
 export class StickerOverlayController {
-  constructor(overlayEl, { onSelect, onChange, onCommit, onDelete }) {
+  constructor(overlayEl, { onSelect, onDragStart, onChange, onCommit, onDelete }) {
     this.overlayEl = overlayEl;
     this.onSelect = onSelect;
+    this.onDragStart = onDragStart;
     this.onChange = onChange;
     this.onCommit = onCommit;
     this.onDelete = onDelete;
@@ -139,12 +140,16 @@ export class StickerOverlayController {
     window.addEventListener('pointercancel', this._onPointerUp);
   }
 
-  sync(stickers, selectedId) {
+  _getLiveNode(id, fallbackNode) {
+    return this.overlayEl.querySelector(`.placed-sticker[data-id="${id}"]`) || fallbackNode;
+  }
+
+  sync(stickers, selectedId, draggingId = null) {
     this.overlayEl.innerHTML = '';
 
     stickers.forEach((st) => {
       const node = document.createElement('div');
-      node.className = `placed-sticker${st.id === selectedId ? ' is-selected' : ''}`;
+      node.className = `placed-sticker${st.id === selectedId ? ' is-selected' : ''}${st.id === draggingId ? ' is-dragging' : ''}`;
       node.dataset.id = st.id;
       node.style.left = `${st.x * 100}%`;
       node.style.top = `${st.y * 100}%`;
@@ -157,24 +162,36 @@ export class StickerOverlayController {
       img.draggable = false;
       node.appendChild(img);
 
-      // Kéo di chuyển
+      // Kéo di chuyển trực tiếp 60fps
       node.addEventListener('pointerdown', (e) => {
         if (e.target.closest('.sticker-handle')) return;
         e.preventDefault();
         e.stopPropagation();
+
         this.onSelect(st.id);
+        const activeNode = this._getLiveNode(st.id, node);
+        activeNode.classList.add('is-dragging');
+
+        try {
+          activeNode.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore if unsupported
+        }
 
         const rect = this.overlayEl.getBoundingClientRect();
         this.dragState = {
           mode: 'move',
+          pointerId: e.pointerId,
+          captureEl: activeNode,
           sticker: st,
-          node,
+          node: activeNode,
           stageRect: rect,
           startX: e.clientX,
           startY: e.clientY,
           origX: st.x,
           origY: st.y,
         };
+        this.onDragStart?.(st.id);
       });
 
       if (st.id === selectedId) {
@@ -200,6 +217,15 @@ export class StickerOverlayController {
         btnTransform.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           e.stopPropagation();
+
+          const activeNode = this._getLiveNode(st.id, node);
+          activeNode.classList.add('is-dragging');
+          try {
+            btnTransform.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+
           const rect = this.overlayEl.getBoundingClientRect();
           const cx = rect.left + st.x * rect.width;
           const cy = rect.top + st.y * rect.height;
@@ -208,8 +234,10 @@ export class StickerOverlayController {
 
           this.dragState = {
             mode: 'transform',
+            pointerId: e.pointerId,
+            captureEl: btnTransform,
             sticker: st,
-            node,
+            node: activeNode,
             stageRect: rect,
             cx,
             cy,
@@ -218,6 +246,7 @@ export class StickerOverlayController {
             origSize: st.size,
             origRot: st.rotation,
           };
+          this.onDragStart?.(st.id);
         });
         node.appendChild(btnTransform);
       }
@@ -238,7 +267,7 @@ export class StickerOverlayController {
       st.y = Math.min(0.98, Math.max(0.02, ds.origY + dy));
       ds.node.style.left = `${st.x * 100}%`;
       ds.node.style.top = `${st.y * 100}%`;
-      this.onChange(st);
+      this.onChange?.(st);
     } else if (ds.mode === 'transform') {
       const dist = Math.hypot(e.clientX - ds.cx, e.clientY - ds.cy);
       const scaleFactor = dist / ds.startDist;
@@ -249,13 +278,24 @@ export class StickerOverlayController {
       st.rotation = Math.round(ds.origRot + deltaDeg);
       ds.node.style.width = `${st.size * 100}%`;
       ds.node.style.transform = `translate(-50%, -50%) rotate(${st.rotation}deg)`;
-      this.onChange(st);
+      this.onChange?.(st);
     }
   }
 
   _onPointerUp() {
     if (!this.dragState) return;
+    const ds = this.dragState;
     this.dragState = null;
-    this.onCommit();
+
+    ds.node.classList.remove('is-dragging');
+    try {
+      if (ds.captureEl && ds.captureEl.hasPointerCapture?.(ds.pointerId)) {
+        ds.captureEl.releasePointerCapture(ds.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+
+    this.onCommit?.(ds.sticker.id);
   }
 }

@@ -1191,6 +1191,16 @@ body {
   height: auto;
   display: block;
   pointer-events: none;
+  opacity: 0;
+}
+
+.placed-sticker.is-dragging {
+  z-index: 10;
+}
+
+.placed-sticker.is-dragging img {
+  opacity: 1;
+  filter: drop-shadow(0 6px 14px rgba(74, 56, 58, 0.28));
 }
 
 .sticker-handle {

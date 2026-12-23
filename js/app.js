@@ -44,6 +44,7 @@ const state = {
   // Sticker kéo thả
   stickers: [],
   selectedStickerId: null,
+  draggingStickerId: null,
 
   isCapturing: false,
   cancelRequested: false,
@@ -400,20 +401,29 @@ function updateStickerToolbar() {
 
 const stickerController = new StickerOverlayController(els.stickerStageOverlay, {
   onSelect(id) {
+    if (state.selectedStickerId === id) return;
     state.selectedStickerId = id;
-    stickerController.sync(state.stickers, state.selectedStickerId);
+    stickerController.sync(state.stickers, state.selectedStickerId, state.draggingStickerId);
     updateStickerToolbar();
+  },
+  onDragStart(id) {
+    state.draggingStickerId = id;
+    renderStripNow();
   },
   onChange() {
     // Cập nhật DOM 60fps trong lúc kéo, không chặn luồng bằng toBlob()
   },
   onCommit() {
-    scheduleStripRender(10);
+    state.draggingStickerId = null;
+    renderStripNow();
   },
   onDelete(id) {
     state.stickers = state.stickers.filter((s) => s.id !== id);
     if (state.selectedStickerId === id) {
       state.selectedStickerId = null;
+    }
+    if (state.draggingStickerId === id) {
+      state.draggingStickerId = null;
     }
     stickerController.sync(state.stickers, state.selectedStickerId);
     updateStickerToolbar();

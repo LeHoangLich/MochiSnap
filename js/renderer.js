@@ -450,11 +450,12 @@ function drawFooter(ctx, state, bgMeta, layout) {
   ctx.restore();
 }
 
-function drawStickers(ctx, stickers, layout) {
+function drawStickers(ctx, stickers, layout, excludeStickerId = null) {
   if (!stickers || !stickers.length) return;
   const { width, height } = layout;
 
   stickers.forEach((st) => {
+    if (excludeStickerId && st.id === excludeStickerId) return;
     const img = getCachedStickerImage(st.stickerId);
     if (!img) return;
 
@@ -549,8 +550,8 @@ export class StripRenderer {
     // Lớp 5: Chữ chân trang & ngày chụp
     drawFooter(ctx, state, bgMeta, layout);
 
-    // Lớp 6: Sticker kéo thả
-    drawStickers(ctx, state.stickers, layout);
+    // Lớp 6: Sticker kéo thả (tạm ẩn đúng sticker đang kéo để tránh bóng mờ)
+    drawStickers(ctx, state.stickers, layout, state.draggingStickerId);
 
     return this.canvas;
   }
