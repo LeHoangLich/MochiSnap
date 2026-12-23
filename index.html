@@ -197,6 +197,24 @@
 
           <!-- Tab 4: Sticker kéo thả -->
           <div class="tab-pane" id="tab-stickers" role="tabpanel">
+            <div class="sticker-upload-panel">
+              <div class="sticker-upload-top">
+                <button type="button" class="btn btn-soft btn-sm" id="btnUploadSticker">➕ Tải ảnh làm sticker</button>
+                <span class="sticker-privacy-note">Chỉ dùng trong phiên này, không lưu lên máy chủ</span>
+              </div>
+              <div class="sticker-upload-opts">
+                <label class="switch-label" for="chkStickerRemoveBg">
+                  <input type="checkbox" id="chkStickerRemoveBg" />
+                  <span>✨ Tự tách nền AI (tách người/vật thể)</span>
+                </label>
+                <label class="switch-label" for="chkStickerWhiteOutline">
+                  <input type="checkbox" id="chkStickerWhiteOutline" checked />
+                  <span>🤍 Viền trắng sticker</span>
+                </label>
+              </div>
+              <div class="sticker-status-banner hidden" id="stickerUploadStatus" role="status" aria-live="polite"></div>
+            </div>
+
             <p class="tab-helper">Bấm sticker bên dưới để thả vào ảnh, sau đó <strong>kéo trực tiếp trên ảnh xem trước</strong> để chỉnh vị trí, phóng to hoặc xoay.</p>
             <div class="sticker-toolbar" id="stickerToolbar">
               <button type="button" class="mini-tool-btn" id="btnStickerSmaller" title="Thu nhỏ sticker đang chọn" disabled>－</button>
@@ -327,6 +345,7 @@
   <input type="file" id="fileInputMulti" accept="image/*" multiple class="sr-only" />
   <input type="file" id="fileInputSingle" accept="image/*" class="sr-only" />
   <input type="file" id="fileInputFrame" accept="image/png" class="sr-only" />
+  <input type="file" id="fileInputSticker" accept="image/*" multiple class="sr-only" />
 
   <script type="module" src="./js/app.js"></script>
 </body>

@@ -86,11 +86,229 @@ export const STICKER_PACK = Object.freeze([
 ]);
 
 const imageCache = new Map();
+// Lưu sticker người dùng tự tải lên CHỈ trong RAM của phiên hiện tại (F5/đóng tab là mất)
+const customStickers = new Map();
+let customStickerSeq = 1;
+let bgRemovalModulePromise = null;
 
 export function getStickerDataUrl(stickerId) {
+  if (customStickers.has(stickerId)) {
+    return customStickers.get(stickerId).src;
+  }
   const item = STICKER_PACK.find((s) => s.id === stickerId);
   if (!item) return '';
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(item.svg)}`;
+}
+
+export function getCustomStickers() {
+  return Array.from(customStickers.values()).reverse();
+}
+
+export function removeCustomSticker(stickerId) {
+  customStickers.delete(stickerId);
+  imageCache.delete(stickerId);
+}
+
+function loadImageFromUrl(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Không thể đọc file ảnh'));
+    img.src = url;
+  });
+}
+
+function resizeSourceToCanvas(source, maxDim = 512) {
+  const sw = source.naturalWidth || source.width;
+  const sh = source.naturalHeight || source.height;
+  const scale = Math.min(1, maxDim / Math.max(sw, sh, 1));
+  const w = Math.max(1, Math.round(sw * scale));
+  const h = Math.max(1, Math.round(sh * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, w, h);
+  return canvas;
+}
+
+/**
+ * Cắt gọn phần viền trong suốt thừa sau khi tách nền để khung kéo thả ôm sát chủ thể
+ */
+function trimTransparentCanvas(canvas, pad = 6) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const data = ctx.getImageData(0, 0, w, h).data;
+
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] > 18) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) return canvas;
+
+  const cropW = maxX - minX + 1;
+  const cropH = maxY - minY + 1;
+  const out = document.createElement('canvas');
+  out.width = cropW + pad * 2;
+  out.height = cropH + pad * 2;
+  out.getContext('2d').drawImage(canvas, minX, minY, cropW, cropH, pad, pad, cropW, cropH);
+  return out;
+}
+
+/**
+ * Vẽ viền trắng die-cut xung quanh chủ thể cho giống sticker dán thật
+ */
+function addWhiteStickerOutline(sourceCanvas, thickness = 10) {
+  const pad = thickness + 6;
+  const w = sourceCanvas.width + pad * 2;
+  const h = sourceCanvas.height + pad * 2;
+
+  // Tạo mặt nạ trắng theo kênh alpha của ảnh gốc
+  const sil = document.createElement('canvas');
+  sil.width = sourceCanvas.width;
+  sil.height = sourceCanvas.height;
+  const sCtx = sil.getContext('2d');
+  sCtx.drawImage(sourceCanvas, 0, 0);
+  sCtx.globalCompositeOperation = 'source-in';
+  sCtx.fillStyle = '#FFFFFF';
+  sCtx.fillRect(0, 0, sil.width, sil.height);
+
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d');
+
+  // Bóng nhẹ dưới lớp viền trắng
+  ctx.save();
+  ctx.shadowColor = 'rgba(74, 56, 58, 0.22)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  const steps = 16;
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    const dx = Math.cos(angle) * thickness;
+    const dy = Math.sin(angle) * thickness;
+    ctx.drawImage(sil, pad + dx, pad + dy);
+  }
+  ctx.restore();
+
+  // Lớp viền trắng mịn không bóng đè lên để sắc nét
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    ctx.drawImage(sil, pad + Math.cos(angle) * thickness, pad + Math.sin(angle) * thickness);
+  }
+
+  ctx.drawImage(sourceCanvas, pad, pad);
+  return out;
+}
+
+async function runClientBgRemoval(inputBlob, onStatus) {
+  onStatus?.('Đang tải mô hình AI tách nền (chỉ lần đầu)...');
+  if (!bgRemovalModulePromise) {
+    bgRemovalModulePromise = import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm');
+  }
+  const mod = await bgRemovalModulePromise;
+  const removeBackground = mod.removeBackground || mod.default;
+  if (typeof removeBackground !== 'function') {
+    throw new Error('Không tải được module tách nền AI');
+  }
+
+  onStatus?.('Đang tách người/chủ thể khỏi nền trên thiết bị...');
+  return removeBackground(inputBlob, {
+    model: 'isnet_quint8',
+    output: { format: 'image/png', quality: 0.9 },
+    progress: (key, current, total) => {
+      if (total > 0 && key.includes('fetch')) {
+        const pct = Math.min(99, Math.round((current / total) * 100));
+        onStatus?.(`Đang tải mô hình AI (${pct}%)...`);
+      } else if (key.includes('compute')) {
+        onStatus?.('Đang tách chủ thể khỏi nền...');
+      }
+    },
+  });
+}
+
+/**
+ * Đăng ký ảnh người dùng tải lên thành sticker tạm (chỉ tồn tại trong phiên RAM hiện tại)
+ */
+export async function registerCustomStickerFromFile(
+  file,
+  { removeBg = false, whiteOutline = false, onStatus } = {},
+) {
+  if (!file || !file.type.startsWith('image/')) {
+    throw new Error('Vui lòng chọn file ảnh hợp lệ (PNG, JPG, WebP...)');
+  }
+
+  let workingBlob = file;
+  let bgRemoved = false;
+  let fallbackUsed = false;
+
+  // Thu nhỏ trước nếu ảnh quá lớn để AI tách nền nhanh hơn trên điện thoại
+  const rawUrl = URL.createObjectURL(file);
+  let baseCanvas;
+  try {
+    const rawImg = await loadImageFromUrl(rawUrl);
+    baseCanvas = resizeSourceToCanvas(rawImg, removeBg ? 768 : 512);
+  } finally {
+    URL.revokeObjectURL(rawUrl);
+  }
+
+  if (removeBg) {
+    try {
+      workingBlob = await new Promise((resolve, reject) => {
+        baseCanvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Blob error'))), 'image/png');
+      });
+      const cutoutBlob = await runClientBgRemoval(workingBlob, onStatus);
+      const cutoutUrl = URL.createObjectURL(cutoutBlob);
+      try {
+        const cutoutImg = await loadImageFromUrl(cutoutUrl);
+        baseCanvas = trimTransparentCanvas(resizeSourceToCanvas(cutoutImg, 512));
+        bgRemoved = true;
+      } finally {
+        URL.revokeObjectURL(cutoutUrl);
+      }
+    } catch {
+      fallbackUsed = true;
+      baseCanvas = resizeSourceToCanvas(baseCanvas, 512);
+    }
+  }
+
+  let finalCanvas = baseCanvas;
+  if (whiteOutline) {
+    const outlinePx = Math.max(6, Math.round(Math.max(finalCanvas.width, finalCanvas.height) * 0.028));
+    finalCanvas = addWhiteStickerOutline(finalCanvas, outlinePx);
+  }
+
+  const dataUrl = finalCanvas.toDataURL('image/png');
+  const finalImg = await loadImageFromUrl(dataUrl);
+
+  const id = `custom-st-${customStickerSeq++}`;
+  const cleanName = (file.name || 'Sticker')
+    .replace(/\.[^/.]+$/, '')
+    .trim()
+    .slice(0, 14) || 'Của bạn';
+
+  const record = { id, name: cleanName, src: dataUrl, isCustom: true };
+  customStickers.set(id, record);
+  imageCache.set(id, finalImg);
+
+  return { record, bgRemoved, fallbackUsed };
 }
 
 export function loadStickerImage(stickerId) {

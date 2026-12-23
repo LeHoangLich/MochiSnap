@@ -8,8 +8,11 @@ import { getMochiSpeech, renderMochiSVG } from './mascot.js';
 import { createFrameTemplateCanvas, StripRenderer } from './renderer.js';
 import { buildFilename, canvasToBlob, downloadBlob, shareBlob } from './export.js';
 import {
+  getCustomStickers,
   getStickerDataUrl,
   preloadAllStickers,
+  registerCustomStickerFromFile,
+  removeCustomSticker,
   STICKER_PACK,
   StickerOverlayController,
 } from './stickers.js';
@@ -103,6 +106,10 @@ const els = {
   btnStickerRotRight: document.getElementById('btnStickerRotRight'),
   btnStickerDeleteOne: document.getElementById('btnStickerDeleteOne'),
   btnStickerClearAll: document.getElementById('btnStickerClearAll'),
+  btnUploadSticker: document.getElementById('btnUploadSticker'),
+  chkStickerRemoveBg: document.getElementById('chkStickerRemoveBg'),
+  chkStickerWhiteOutline: document.getElementById('chkStickerWhiteOutline'),
+  stickerUploadStatus: document.getElementById('stickerUploadStatus'),
 
   inputFooterTitle: document.getElementById('inputFooterTitle'),
   chkShowDate: document.getElementById('chkShowDate'),
@@ -135,6 +142,7 @@ const els = {
   fileInputMulti: document.getElementById('fileInputMulti'),
   fileInputSingle: document.getElementById('fileInputSingle'),
   fileInputFrame: document.getElementById('fileInputFrame'),
+  fileInputSticker: document.getElementById('fileInputSticker'),
 };
 
 const camera = new CameraManager(els.cameraVideo);
@@ -840,7 +848,41 @@ function buildCustomizerOptions() {
     els.overlayOptions.appendChild(btn);
   });
 
+  renderStickerOptions();
+}
+
+function renderStickerOptions() {
   els.stickerOptions.innerHTML = '';
+
+  // 1. Sticker người dùng tự tải lên (chỉ trong phiên hiện tại)
+  getCustomStickers().forEach((st) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'opt-card opt-card-custom';
+    btn.dataset.stickerId = st.id;
+    btn.innerHTML = `
+      <span class="custom-sticker-tag">Tạm</span>
+      <span class="custom-sticker-remove" role="button" tabindex="0" title="Xóa sticker tạm này">✕</span>
+      <img class="sticker-thumb-img" src="${st.src}" alt="${st.name}" />
+      <span class="opt-label">${st.name}</span>
+    `;
+    const removeEl = btn.querySelector('.custom-sticker-remove');
+    removeEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeCustomSticker(st.id);
+      state.stickers = state.stickers.filter((placed) => placed.stickerId !== st.id);
+      if (state.selectedStickerId && !state.stickers.some((p) => p.id === state.selectedStickerId)) {
+        state.selectedStickerId = null;
+      }
+      renderStickerOptions();
+      syncStickersAndRender();
+      showToast('Đã gỡ sticker tạm khỏi phiên này.');
+    });
+    btn.addEventListener('click', () => addStickerToStage(st.id));
+    els.stickerOptions.appendChild(btn);
+  });
+
+  // 2. Kho 16 sticker mặc định
   STICKER_PACK.forEach((st) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -1030,6 +1072,72 @@ function bindEvents() {
     state.selectedStickerId = null;
     syncStickersAndRender();
     showToast('Đã xóa toàn bộ sticker.');
+  });
+
+  // Upload ảnh từ thiết bị làm sticker tạm (chỉ tồn tại trong phiên RAM hiện tại)
+  els.btnUploadSticker.addEventListener('click', () => {
+    els.fileInputSticker.value = '';
+    els.fileInputSticker.click();
+  });
+
+  els.fileInputSticker.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []).slice(0, 6);
+    if (!files.length) return;
+
+    const removeBg = els.chkStickerRemoveBg.checked;
+    const whiteOutline = els.chkStickerWhiteOutline.checked;
+
+    els.btnUploadSticker.disabled = true;
+    els.stickerUploadStatus.classList.remove('hidden');
+
+    let addedFirstId = null;
+    let addedCount = 0;
+    let fallbackCount = 0;
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const prefix = files.length > 1 ? `(${i + 1}/${files.length}) ` : '';
+        els.stickerUploadStatus.textContent = `${prefix}Đang xử lý ảnh "${file.name}"...`;
+
+        try {
+          const { record, fallbackUsed } = await registerCustomStickerFromFile(file, {
+            removeBg,
+            whiteOutline,
+            onStatus: (msg) => {
+              els.stickerUploadStatus.textContent = `${prefix}${msg}`;
+            },
+          });
+          if (!addedFirstId) addedFirstId = record.id;
+          if (fallbackUsed) fallbackCount++;
+          addedCount++;
+        } catch {
+          // Bỏ qua file không hợp lệ
+        }
+      }
+
+      if (addedCount > 0) {
+        renderStickerOptions();
+        if (addedFirstId) {
+          addStickerToStage(addedFirstId);
+        }
+        if (fallbackCount > 0) {
+          showToast('Đã thêm sticker (thiết bị chưa tách được nền AI nên dùng ảnh gốc).', 3400);
+        } else {
+          showToast(
+            removeBg
+              ? `Đã tách nền & thêm ${addedCount} sticker tạm vào phiên này! ✨`
+              : `Đã thêm ${addedCount} sticker tạm vào phiên này! ✨`,
+          );
+        }
+      } else {
+        showToast('Không đọc được file ảnh đã chọn.');
+      }
+    } finally {
+      els.btnUploadSticker.disabled = false;
+      els.stickerUploadStatus.classList.add('hidden');
+      els.stickerUploadStatus.textContent = '';
+    }
   });
 
   // Chữ chân trang & Khung PNG riêng
